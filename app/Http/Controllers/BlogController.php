@@ -66,8 +66,15 @@ class BlogController extends Controller
             'tiktok-link-guide-mp4-mp3-short-urls' => 'tiktok-mp4-vs-mp3-download-format-guide',
             'instagram-reels-posts-stories-public-link-guide' => 'instagram-reels-download-quality-links-mobile-tips',
         ];
-        if (isset($legacySlugs[$slug])) {
-            return redirect()->route('blog.show', $legacySlugs[$slug], 301);
+        // An older slug may point at a post that was itself merged later; go
+        // straight to the final page so nobody follows two redirects.
+        $requested = $slug;
+        $slug = $legacySlugs[$slug] ?? $slug;
+        if ($path = BlogPost::mergedPath($slug)) {
+            return redirect(url($path), 301);
+        }
+        if ($slug !== $requested) {
+            return redirect()->route('blog.show', $slug, 301);
         }
 
         $post = BlogPost::published()->where('slug', $slug)->firstOrFail();
@@ -81,7 +88,46 @@ class BlogController extends Controller
             'description' => $post->meta_description ?: ($post->excerpt ?: Str::limit(strip_tags($post->content), 160)),
             'ogImage' => $post->featured_image,
             'language' => $post->language ?: 'en',
+            'ui' => $this->uiLabelsFor($post->language),
         ]);
+    }
+
+    /**
+     * Page-frame labels in the article's own language, so a Portuguese or
+     * Spanish reader does not get English navigation around a translated
+     * guide. Other languages keep the English frame; 'cta' is null there so
+     * the view falls back to the tool-specific English call to action.
+     */
+    private function uiLabelsFor($language)
+    {
+        $labels = [
+            'en' => [
+                'locale' => 'en', 'home' => 'Home', 'kicker' => 'Save-Froms Learning Hub', 'min_read' => 'min read', 'updated' => 'Updated',
+                'cover_chip' => 'Practical media guide', 'in_this_guide' => 'In this guide', 'copy_link' => 'Copy link', 'copied' => 'Copied',
+                'all_guides' => 'All guides', 'popular_tools' => 'Popular download tools',
+                'author_bio' => 'Editor of Save-Froms. Every claim tested against the live downloader.', 'editorial' => 'Editorial principles', 'report' => 'Report an error',
+                'keep_learning' => 'Keep learning', 'related' => 'Related media guides', 'browse_all' => 'Browse all articles', 'read_guide' => 'Read guide',
+                'cta' => null,
+            ],
+            'pt' => [
+                'locale' => 'pt', 'home' => 'Início', 'kicker' => 'Guias do Save-Froms', 'min_read' => 'min de leitura', 'updated' => 'Atualizado em',
+                'cover_chip' => 'Guia prático', 'in_this_guide' => 'Neste guia', 'copy_link' => 'Copiar link', 'copied' => 'Copiado',
+                'all_guides' => 'Todos os guias', 'popular_tools' => 'Ferramentas de download',
+                'author_bio' => 'Editor do Save-Froms. Cada afirmação é testada no próprio downloader.', 'editorial' => 'Princípios editoriais', 'report' => 'Avisar sobre um erro',
+                'keep_learning' => 'Continue lendo', 'related' => 'Guias relacionados', 'browse_all' => 'Ver todos os artigos', 'read_guide' => 'Ler o guia',
+                'cta' => ['heading' => 'Tem um link pronto?', 'text' => 'Cole um link público, compare os formatos disponíveis e salve o arquivo pelo navegador.', 'label' => 'Abrir o downloader'],
+            ],
+            'es' => [
+                'locale' => 'es', 'home' => 'Inicio', 'kicker' => 'Guías de Save-Froms', 'min_read' => 'min de lectura', 'updated' => 'Actualizado en',
+                'cover_chip' => 'Guía práctica', 'in_this_guide' => 'En esta guía', 'copy_link' => 'Copiar enlace', 'copied' => 'Copiado',
+                'all_guides' => 'Todas las guías', 'popular_tools' => 'Herramientas de descarga',
+                'author_bio' => 'Editor de Save-Froms. Cada afirmación se prueba en el propio descargador.', 'editorial' => 'Principios editoriales', 'report' => 'Avisar de un error',
+                'keep_learning' => 'Sigue leyendo', 'related' => 'Guías relacionadas', 'browse_all' => 'Ver todos los artículos', 'read_guide' => 'Leer la guía',
+                'cta' => ['heading' => '¿Tienes un enlace listo?', 'text' => 'Pega un enlace público, compara los formatos disponibles y guarda el archivo desde el navegador.', 'label' => 'Abrir el descargador'],
+            ],
+        ];
+
+        return $labels[$language] ?? $labels['en'];
     }
 
     /**
