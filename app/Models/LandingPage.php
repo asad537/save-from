@@ -71,6 +71,7 @@ class LandingPage extends Model
         'tiktok-mp4-downloader' => [['tiktok'], ['mp4', 'watermark', 'videos']],
         'tiktok-hd-downloader' => [['tiktok'], ['mp4', 'watermark', 'videos', 'quality']],
         'facebook-reels-downloader' => [['facebook'], ['reel', 'reels']],
+        'savefrom-alternative' => [['savefrom']],
         'download-troubleshooting' => [['working', 'fix', '403', 'fixes', 'safety']],
         'how-to-download-videos' => [['how', 'web', 'mobile', 'link']],
     ];
