@@ -7,6 +7,11 @@ return [
         'password_hash' => env('ADMIN_PASSWORD_HASH'),
     ],
 
+    'indexnow' => [
+        // IndexNow key; the file <key>.txt must be served at the site root.
+        'key' => env('INDEXNOW_KEY'),
+    ],
+
     'vidssave' => [
         'endpoint' => env('VIDSSAVE_ENDPOINT', 'https://api.vidssave.com/api/contentsite_api/media/parse'),
         'plugin_endpoint' => env('VIDSSAVE_PLUGIN_ENDPOINT', 'https://plugin.vidssave.com/api/plugin'),

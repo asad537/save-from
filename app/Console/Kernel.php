@@ -15,7 +15,9 @@ class Kernel extends ConsoleKernel
      */
     protected function schedule(Schedule $schedule)
     {
-        // $schedule->command('inspire')->hourly();
+        // Nudge Bing/Yandex to recrawl once a day. Runs only if a cron calls
+        // `schedule:run`; it never double-submits in a harmful way.
+        $schedule->command('indexnow:submit')->dailyAt('04:30')->withoutOverlapping();
     }
 
     /**

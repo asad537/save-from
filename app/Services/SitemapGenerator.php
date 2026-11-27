@@ -8,7 +8,38 @@ use App\Models\SupportedSite;
 
 class SitemapGenerator
 {
+    /**
+     * Every public URL on the site, in sitemap order. Shared by the XML
+     * sitemap and the IndexNow submitter so both always agree.
+     *
+     * @return string[]
+     */
+    public function urls(): array
+    {
+        return $this->entries()->pluck('url')->all();
+    }
+
     public function xml(): string
+    {
+        $entries = $this->entries();
+
+        $lines = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'];
+        foreach ($entries as $entry) {
+            $lines[] = '  <url>';
+            $lines[] = '    <loc>'.$this->escape($entry['url']).'</loc>';
+            if ($entry['lastmod']) {
+                $lines[] = '    <lastmod>'.$entry['lastmod'].'</lastmod>';
+            }
+            $lines[] = '    <changefreq>'.$entry['changefreq'].'</changefreq>';
+            $lines[] = '    <priority>'.$entry['priority'].'</priority>';
+            $lines[] = '  </url>';
+        }
+        $lines[] = '</urlset>';
+
+        return implode("\n", $lines)."\n";
+    }
+
+    private function entries(): \Illuminate\Support\Collection
     {
         $entries = collect([
             ['url' => url('/'), 'lastmod' => null, 'changefreq' => 'weekly', 'priority' => '1.0'],
@@ -38,20 +69,7 @@ class SitemapGenerator
             $entries->push($this->entry(route('blog.show', $post->slug), $post->updated_at));
         });
 
-        $lines = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'];
-        foreach ($entries as $entry) {
-            $lines[] = '  <url>';
-            $lines[] = '    <loc>'.$this->escape($entry['url']).'</loc>';
-            if ($entry['lastmod']) {
-                $lines[] = '    <lastmod>'.$entry['lastmod'].'</lastmod>';
-            }
-            $lines[] = '    <changefreq>'.$entry['changefreq'].'</changefreq>';
-            $lines[] = '    <priority>'.$entry['priority'].'</priority>';
-            $lines[] = '  </url>';
-        }
-        $lines[] = '</urlset>';
-
-        return implode("\n", $lines)."\n";
+        return $entries;
     }
 
     public function write(): string
