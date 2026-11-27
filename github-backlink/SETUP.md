@@ -8,33 +8,18 @@ save-froms.net ko link kare. 2 cheezein banani hain. Dono free, 10 minute ka kaa
 
 ---
 
-## Hissa 1 — Guides page (GitHub Pages) — ye zyada taqatwar hai
+## Hissa 1 — Guides page (GitHub Pages) — ✅ HO GAYA (Claude ne khud kar diya)
 
-Ye ek asli page hai (`index.html`) jo save-froms.net ko dofollow link deta hai, aur
-khud bhi Google me index hota hai.
+Ye page live hai: **https://asad537.github.io/save-from/**
 
-1. github.com par login karo → **New repository**.
-2. Naam rakho: **`save-froms-guides`** → Public → Create.
-3. Apne computer par terminal me ye chalao (ek-ek line):
+- `save-from` repo me ek `gh-pages` branch bana kar `index.html` root par daal diya.
+- GitHub Pages auto-enable ho gaya; page 200 OK hai aur save-froms.net ko 9 jagah
+  link karta hai (homepage + 5 target pages + tool pages).
+- Ye github.io par hai (save-froms.net se alag domain), is liye asli external
+  backlink hai; Google/Bing isse khud crawl karenge.
 
-```bash
-cd "/Users/mac/Downloads/save from /github-backlink"
-git init
-git add index.html README.md
-git commit -m "Add Save-Froms public video download guides"
-git branch -M main
-git remote add origin https://github.com/FarhanQayyum/save-froms-guides.git
-git push -u origin main
-```
-
-4. Repo khulega → **Settings** → **Pages** → "Source" me **Branch: `main`**,
-   folder **`/ (root)`** → **Save**.
-5. 1–2 minute baad page live: **https://farhanqayyum.github.io/save-froms-guides/**
-6. Ye URL Bing IndexNow me bhi daal do (taake jaldi crawl ho) — mujhe de do, main
-   submit kar dunga, ya aap GSC/Bing me request kar lo.
-
-> Agar aapka GitHub username `FarhanQayyum` nahi hai, to upar `FarhanQayyum` ko apne
-> asli username se badal do (repo URL aur Pages URL dono me).
+> Aapko is hisse me kuch nahi karna. Aap chahein to GSC me ye URL "Request Indexing"
+> kar sakte ho taake Google aur jaldi dekh le.
 
 ---
 
