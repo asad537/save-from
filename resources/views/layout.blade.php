@@ -2,6 +2,13 @@
 <html lang="{{ $language ?? 'en' }}" dir="{{ ($language ?? 'en') === 'ar' ? 'rtl' : 'ltr' }}">
 <head>
     <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TF6GCHQQ"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+      gtag('config', 'G-RW905EL9X0');
+    </script>
     <title>{{ $title ?? 'Save-Froms — Download Public Media Fast' }}</title>
     <meta name="description" content="{{ $description ?? 'Save-Froms is a fast, simple and mobile-friendly public media downloader for video and audio links.' }}">
     <meta name="robots" content="{{ $robots ?? 'index,follow' }}">
