@@ -29,6 +29,7 @@ class SupportedSite extends Model
         'twitch-downloader' => '[Twitch] Clip Downloader',
         'pinterest-downloader' => '[Pinterest] Video Downloader',
         'threads-downloader' => '[Threads] Video Downloader',
+        'snapchat-downloader' => '[Snapchat] Spotlight Downloader',
     ];
 
     /**
@@ -55,6 +56,7 @@ class SupportedSite extends Model
         'twitch-downloader' => ['twitch'],
         'pinterest-downloader' => ['pinterest'],
         'threads-downloader' => ['threads'],
+        'snapchat-downloader' => ['snapchat', 'spotlight'],
     ];
 
     /**
@@ -71,6 +73,7 @@ class SupportedSite extends Model
         'twitch-downloader' => 'clips.twitch.tv and channel clip links, plus public VODs before they expire. Live streams excluded.',
         'pinterest-downloader' => 'Video Pins from pinterest.com/pin and pin.it links. 720p MP4 plus the cover image; image Pins return the picture only.',
         'threads-downloader' => 'Public threads.net and threads.com post links. One 720p MP4 per video; replies and quotes need their own post link.',
+        'snapchat-downloader' => 'Public Spotlight links from snapchat.com. One MP4 per Spotlight video; private Snaps, Stories and chats are not public and are not supported.',
     ];
 
     /**
@@ -87,6 +90,7 @@ class SupportedSite extends Model
         'twitch-downloader' => ['video' => 'MP4 clips / VODs', 'audio' => '—', 'short' => 'Clips', 'links' => 'clips.twitch.tv, twitch.tv/videos'],
         'pinterest-downloader' => ['video' => 'MP4', 'audio' => '—', 'short' => '—', 'links' => 'pinterest.com/pin, pin.it'],
         'threads-downloader' => ['video' => 'MP4', 'audio' => '—', 'short' => '—', 'links' => 'threads.net/@user/post, threads.com'],
+        'snapchat-downloader' => ['video' => 'MP4', 'audio' => '—', 'short' => 'Spotlight', 'links' => 'snapchat.com spotlight links'],
     ];
 
     public function scopeActive(Builder $query)
@@ -204,6 +208,7 @@ class SupportedSite extends Model
             'twitch-downloader' => 'bi-twitch',
             'pinterest-downloader' => 'bi-pinterest',
             'threads-downloader' => 'bi-threads',
+            'snapchat-downloader' => 'bi-snapchat',
         ];
 
         return isset($icons[$this->slug]) ? $icons[$this->slug] : null;
@@ -222,6 +227,7 @@ class SupportedSite extends Model
             'twitch-downloader' => '#9146ff',
             'pinterest-downloader' => '#bd081c',
             'threads-downloader' => '#111111',
+            'snapchat-downloader' => '#111111',
         ];
 
         return isset($colors[$this->slug]) ? $colors[$this->slug] : '#2166f3';

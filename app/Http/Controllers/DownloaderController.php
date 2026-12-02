@@ -31,33 +31,42 @@ class DownloaderController extends Controller
         }
         $match = ['name' => $site->name, 'slug' => $site->slug];
         try {
-            $response = Http::asJson()->timeout(25)->retry(1, 500)->post(config('services.vidssave.plugin_endpoint'), [
-                'url' => '/media/parse',
-                'data' => [
-                    'origin' => 'source',
-                    'link' => $request->url,
-                    // This legacy spelling is required by the Chrome extension provider.
-                    'plugin_token' => base64_encode('vidssave_brower_plugin_'.round(microtime(true) * 1000)),
-                ],
-                'token' => '',
-            ]);
-
-            $payload = $response->json();
-            if (isset($payload['data']['data']) && is_array($payload['data']['data'])) {
-                $payload = $payload['data'];
-            }
-            $data = is_array($payload) && isset($payload['data']) && is_array($payload['data']) ? $payload['data'] : $payload;
-            $resources = [];
-            foreach (['cache', 'source'] as $origin) {
-                if (!empty($data[$origin]['resources']) && is_array($data[$origin]['resources'])) {
-                    $resources = array_merge($resources, $data[$origin]['resources']);
+            if ($this->isSnapchatHost($host)) {
+                // Snapchat is resolved in-app from the public Spotlight page, not via the shared provider.
+                $data = $this->resolveSnapchat($request->url);
+                $resources = $data['resources'] ?? [];
+                if (!$resources) {
+                    throw new \RuntimeException('No public Snapchat video found for this link.');
                 }
-            }
-            if (!empty($data['resources']) && is_array($data['resources'])) {
-                $resources = $data['resources'];
-            }
-            if (!$response->successful() || !$resources) {
-                throw new \RuntimeException('Provider returned no media resources.');
+            } else {
+                $response = Http::asJson()->timeout(25)->retry(1, 500)->post(config('services.vidssave.plugin_endpoint'), [
+                    'url' => '/media/parse',
+                    'data' => [
+                        'origin' => 'source',
+                        'link' => $request->url,
+                        // This legacy spelling is required by the Chrome extension provider.
+                        'plugin_token' => base64_encode('vidssave_brower_plugin_'.round(microtime(true) * 1000)),
+                    ],
+                    'token' => '',
+                ]);
+
+                $payload = $response->json();
+                if (isset($payload['data']['data']) && is_array($payload['data']['data'])) {
+                    $payload = $payload['data'];
+                }
+                $data = is_array($payload) && isset($payload['data']) && is_array($payload['data']) ? $payload['data'] : $payload;
+                $resources = [];
+                foreach (['cache', 'source'] as $origin) {
+                    if (!empty($data[$origin]['resources']) && is_array($data[$origin]['resources'])) {
+                        $resources = array_merge($resources, $data[$origin]['resources']);
+                    }
+                }
+                if (!empty($data['resources']) && is_array($data['resources'])) {
+                    $resources = $data['resources'];
+                }
+                if (!$response->successful() || !$resources) {
+                    throw new \RuntimeException('Provider returned no media resources.');
+                }
             }
 
             $mediaTitle = $data['title'] ?? $match['name'].' media';
@@ -139,6 +148,87 @@ class DownloaderController extends Controller
             'thumbnail' => $data['thumbnail'] ?? null,
             'duration' => $this->formatDuration($data['duration'] ?? 0),
         ]);
+    }
+
+    private function isSnapchatHost(string $host): bool
+    {
+        $host = strtolower($host);
+
+        return $host === 'snapchat.com' || Str::endsWith($host, '.snapchat.com');
+    }
+
+    /**
+     * Resolve a public Snapchat Spotlight link to its MP4 from the page's Open Graph tags.
+     * Public Spotlight posts expose a direct video/mp4 URL on *.sc-cdn.net; private Snaps,
+     * Stories and chats have no public rendition and raise an error here.
+     */
+    private function resolveSnapchat(string $url): array
+    {
+        $html = Http::withHeaders([
+            'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36',
+            'Accept' => 'text/html,application/xhtml+xml',
+            'Accept-Language' => 'en-US,en;q=0.9',
+        ])->timeout(25)->get($url)->body();
+
+        $mp4 = $this->metaContent($html, 'og:video:secure_url') ?: $this->metaContent($html, 'og:video');
+        $mp4 = $mp4 ? trim(html_entity_decode($mp4, ENT_QUOTES | ENT_HTML5)) : '';
+        $mp4Host = strtolower((string) parse_url($mp4, PHP_URL_HOST));
+        if (!$mp4 || parse_url($mp4, PHP_URL_SCHEME) !== 'https' || !Str::endsWith($mp4Host, 'sc-cdn.net')) {
+            throw new \RuntimeException('No public Snapchat video found for this link.');
+        }
+
+        $width = (int) $this->metaContent($html, 'og:video:width');
+        $height = (int) $this->metaContent($html, 'og:video:height');
+        $quality = ($width && $height) ? $width.'x'.$height : 'Original quality';
+        $title = $this->cleanSnapTitle(html_entity_decode((string) $this->metaContent($html, 'og:title'), ENT_QUOTES | ENT_HTML5));
+
+        $size = 0;
+        try {
+            $head = Http::withHeaders(['User-Agent' => 'Mozilla/5.0'])->timeout(15)->head($mp4);
+            $size = (int) $head->header('Content-Length');
+        } catch (\Throwable $e) {
+            // File size is optional; the result simply shows "Size varies".
+        }
+
+        return [
+            'title' => $title !== '' ? $title : 'Snapchat Spotlight video',
+            'thumbnail' => null,
+            'duration' => 0,
+            'resources' => [[
+                'type' => 'video',
+                'format' => 'mp4',
+                'quality' => $quality,
+                'size' => $size,
+                'download_url' => $mp4,
+            ]],
+        ];
+    }
+
+    private function cleanSnapTitle(string $title): string
+    {
+        foreach (array_map('trim', explode('|', $title)) as $part) {
+            if ($part === '' || preg_match('/likes,|comments|Posted |^Spotlight$|^Snapchat$/i', $part)) {
+                continue;
+            }
+            if (Str::length($part) >= 4) {
+                return Str::limit($part, 90, '');
+            }
+        }
+
+        return 'Snapchat Spotlight video';
+    }
+
+    private function metaContent(string $html, string $property): ?string
+    {
+        $p = preg_quote($property, '/');
+        if (preg_match('/<meta[^>]+property=["\']'.$p.'["\'][^>]*content=["\']([^"\']*)["\']/i', $html, $m)) {
+            return $m[1];
+        }
+        if (preg_match('/<meta[^>]+content=["\']([^"\']*)["\'][^>]*property=["\']'.$p.'["\']/i', $html, $m)) {
+            return $m[1];
+        }
+
+        return null;
     }
 
     private function formatDuration($seconds)

@@ -68,7 +68,7 @@ Route::get('/download-file/{token}', function (Request $request, string $token) 
     $meta = $download['meta'] ?? [];
     $isImage = in_array(strtoupper((string) ($meta['format'] ?? '')), ['JPG', 'JPEG', 'PNG', 'WEBP'], true);
     // Video goes through the provider's proxy; photos are served straight from the platform CDN.
-    $allowedHosts = $isImage ? ['vidssave.com', 'cdninstagram.com', 'fbcdn.net'] : ['vidssave.com'];
+    $allowedHosts = $isImage ? ['vidssave.com', 'cdninstagram.com', 'fbcdn.net'] : ['vidssave.com', 'sc-cdn.net'];
     $hostAllowed = false;
     foreach ($allowedHosts as $allowed) {
         if ($host === $allowed || Str::endsWith($host, '.'.$allowed)) {
