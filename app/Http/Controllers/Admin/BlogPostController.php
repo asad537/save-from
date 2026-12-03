@@ -12,9 +12,22 @@ use Illuminate\Validation\Rule;
 
 class BlogPostController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        return view('admin.blog.index', ['posts' => BlogPost::latest()->paginate(15)]);
+        $q = trim((string) $request->query('q', ''));
+
+        $posts = BlogPost::query()
+            ->when($q !== '', function ($query) use ($q) {
+                $query->where(function ($w) use ($q) {
+                    $w->where('title', 'like', '%'.$q.'%')
+                        ->orWhere('slug', 'like', '%'.$q.'%');
+                });
+            })
+            ->latest()
+            ->paginate(15)
+            ->withQueryString();
+
+        return view('admin.blog.index', ['posts' => $posts, 'q' => $q]);
     }
 
     public function create()

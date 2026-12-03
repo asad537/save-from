@@ -5,6 +5,7 @@ use App\Http\Controllers\DownloaderController;
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\BlogController;
 use App\Http\Controllers\Admin\BlogPostController as AdminBlogPostController;
+use App\Http\Controllers\Admin\LandingPageController as AdminLandingPageController;
 use App\Http\Controllers\Admin\SupportedSiteController as AdminSupportedSiteController;
 use App\Http\Controllers\Admin\FaqController as AdminFaqController;
 use App\Http\Controllers\Admin\HomepageContentController as AdminHomepageContentController;
@@ -50,6 +51,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/', [AdminController::class, 'dashboard'])->name('dashboard');
         Route::resource('blog', AdminBlogPostController::class)->except(['show'])->parameters(['blog' => 'post']);
         Route::resource('sites', AdminSupportedSiteController::class)->except(['show']);
+        Route::resource('pages', AdminLandingPageController::class)->except(['show']);
         Route::resource('faqs', AdminFaqController::class)->except(['show']);
         Route::get('/homepage-content', [AdminHomepageContentController::class, 'edit'])->name('homepage.edit');
         Route::put('/homepage-content', [AdminHomepageContentController::class, 'update'])->name('homepage.update');
