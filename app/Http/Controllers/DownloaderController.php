@@ -39,21 +39,28 @@ class DownloaderController extends Controller
                     throw new \RuntimeException('No public Snapchat video found for this link.');
                 }
             } else {
-                // Primary: the vidssave engine. When it is unreachable or returns no
-                // media (its upstream backend has been flaky), fall back to RapidAPI.
+                // Per-platform routing. YouTube: the vidssave engine returns real file sizes and a
+                // proxied api.vidssave.com download that saves properly, whereas RapidAPI only yields
+                // googlevideo links that play inline in a browser tab. Every other platform: RapidAPI
+                // returns instant direct CDN links. Each path falls back to the other on failure.
+                $isYouTube = Str::contains($host, 'youtu');
                 try {
-                    [$data, $resources] = $this->resolveViaVidssave($request->url);
+                    [$data, $resources] = $isYouTube
+                        ? $this->resolveViaVidssave($request->url)
+                        : $this->resolveViaRapidApi($request->url);
                     if (!$resources) {
                         throw new \RuntimeException('Provider returned no media resources.');
                     }
                 } catch (\Throwable $primaryError) {
                     report($primaryError);
-                    [$data, $resources] = $this->resolveViaRapidApi($request->url);
+                    [$data, $resources] = $isYouTube
+                        ? $this->resolveViaRapidApi($request->url)
+                        : $this->resolveViaVidssave($request->url);
                 }
             }
 
             $mediaTitle = $data['title'] ?? $match['name'].' media';
-            $formats = collect($resources)->filter(function ($resource) {
+            $mapped = collect($resources)->filter(function ($resource) {
                 return is_array($resource);
             })->map(function ($resource) use ($match, $mediaTitle) {
                 $type = strtolower((string) ($resource['type'] ?? 'video'));
@@ -95,7 +102,20 @@ class DownloaderController extends Controller
                     'download_url' => $trackedDownloadUrl,
                     'prepare_token' => $prepareToken,
                 ];
-            })->filter(fn ($format) => $format['quality'] && $format['format'])->unique(fn ($format) => $format['type'].'|'.$format['quality'].'|'.$format['format'])->values()->all();
+            })->filter(fn ($format) => $format['quality'] && $format['format'])->values();
+
+            // Collapse to one row per quality, preferring the widely-compatible container (MP4 for
+            // video, MP3 for audio) over the WEBM/M4A alternatives providers also return for the same
+            // resolution — so a quality is never listed twice. Videos are ordered high-to-low.
+            $preferred = fn ($f) => in_array($f['format'], ['MP4', 'MP3'], true) ? 0 : 1;
+            $resolutionKey = fn ($f) => (int) preg_replace('/\D/', '', (string) $f['quality']);
+            $videos = $mapped->where('type', 'Video')->sortBy($preferred)
+                ->unique(fn ($f) => strtolower(trim((string) $f['quality'])))
+                ->sortByDesc($resolutionKey)->values();
+            $audios = $mapped->where('type', 'Audio')->sortBy($preferred)
+                ->unique(fn ($f) => strtolower(trim((string) $f['quality'])))->values();
+            $images = $mapped->where('type', 'Image')->values();
+            $formats = $videos->concat($audios)->concat($images)->all();
 
             if (!$formats) throw new \RuntimeException('No downloadable formats found.');
         } catch (\Throwable $exception) {
@@ -165,31 +185,11 @@ class DownloaderController extends Controller
         if (!empty($data['resources']) && is_array($data['resources'])) {
             $resources = $data['resources'];
         }
-        // The engine often parses metadata but returns "resource_content" tokens whose files are
-        // delivered through a separate prepare step that is currently dead (e.g. YouTube returns a
-        // couple of direct audio links but prepare-only video renditions). Only trust vidssave when
-        // EVERY rendition is directly downloadable; otherwise hand off to the fallback resolver,
-        // which returns direct CDN links for all renditions so every Download button works instantly.
-        $allDirect = count($resources) > 0 && collect($resources)->every(function ($resource) {
-            return is_array($resource) && $this->directDownloadUrl($resource);
-        });
-        if (!$response->successful() || !$allDirect) {
-            throw new \RuntimeException('Provider returned no directly downloadable media.');
+        if (!$response->successful() || !$resources) {
+            throw new \RuntimeException('Provider returned no media resources.');
         }
 
         return [is_array($data) ? $data : [], $resources];
-    }
-
-    /** The first field on a resource that is already a direct, downloadable URL. */
-    private function directDownloadUrl(array $resource): ?string
-    {
-        foreach (['download_url', 'downloadUrl', 'download', 'url', 'link'] as $key) {
-            if (!empty($resource[$key]) && is_string($resource[$key]) && filter_var($resource[$key], FILTER_VALIDATE_URL)) {
-                return $resource[$key];
-            }
-        }
-
-        return null;
     }
 
     /**

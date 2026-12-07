@@ -178,7 +178,7 @@ Route::get('/prepare-download/{token}', function (Request $request, string $toke
     }
     $resource = is_array($cached) ? ($cached['resource'] ?? null) : $cached;
     $meta = is_array($cached) ? ($cached['meta'] ?? []) : [];
-    $response = Http::timeout(120)->get('https://plugin.vidssave.com/api/sse', ['request' => $resource]);
+    $response = Http::timeout(25)->get('https://plugin.vidssave.com/api/sse', ['request' => $resource]);
     $event = null;
     $lines = preg_split('/\r\n|\r|\n/', $response->body());
     for ($i = 0; $i < count($lines); $i++) {
