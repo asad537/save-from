@@ -69,8 +69,22 @@ Route::get('/download-file/{token}', function (Request $request, string $token) 
     $host = strtolower((string) parse_url($url, PHP_URL_HOST));
     $meta = $download['meta'] ?? [];
     $isImage = in_array(strtoupper((string) ($meta['format'] ?? '')), ['JPG', 'JPEG', 'PNG', 'WEBP'], true);
-    // Video goes through the provider's proxy; photos are served straight from the platform CDN.
-    $allowedHosts = $isImage ? ['vidssave.com', 'cdninstagram.com', 'fbcdn.net'] : ['vidssave.com', 'sc-cdn.net'];
+    // The cached URL only ever comes from our trusted resolvers (vidssave or the RapidAPI
+    // fallback), never from user input. This curated allowlist of the supported platforms'
+    // public media CDNs is defence-in-depth against the proxy fetching an unexpected host.
+    $allowedHosts = [
+        'vidssave.com',
+        'sc-cdn.net',                                   // Snapchat
+        'tiktokcdn.com', 'tiktokcdn-us.com', 'tiktokv.com', 'tiktokvod.com',
+        'muscdn.com', 'byteoversea.com', 'ibytedtos.com', 'ttwstatic.com', // TikTok
+        'googlevideo.com', 'ytimg.com',                 // YouTube
+        'cdninstagram.com', 'fbcdn.net',                // Instagram / Facebook / Threads
+        'twimg.com', 'pscp.tv',                         // X (Twitter)
+        'dmcdn.net', 'dailymotion.com',                 // Dailymotion
+        'vimeocdn.com',                                 // Vimeo
+        'ttvnw.net', 'twitchcdn.net', 'twitch.tv',      // Twitch
+        'akamaized.net',                                // shared CDN used by Vimeo/TikTok
+    ];
     $hostAllowed = false;
     foreach ($allowedHosts as $allowed) {
         if ($host === $allowed || Str::endsWith($host, '.'.$allowed)) {
@@ -80,6 +94,14 @@ Route::get('/download-file/{token}', function (Request $request, string $token) 
     if (parse_url($url, PHP_URL_SCHEME) !== 'https' || !$hostAllowed) {
         Log::warning('Blocked an unexpected media download host', ['host' => $host]);
         return response()->view('download-error', ['message' => 'The media provider returned an invalid download address. Please analyze the link again.'], 502);
+    }
+
+    // YouTube's googlevideo CDN returns 403 to datacenter IPs (our server) but serves the file
+    // fine to the visitor's own browser through its cross-IP "ipbypass" redirect chain. Proxying
+    // it is therefore impossible; hand the signed URL straight to the browser instead.
+    if ($host === 'googlevideo.com' || Str::endsWith($host, '.googlevideo.com')) {
+        AnalyticsEvent::recordDownload($request, $meta);
+        return redirect()->away($url);
     }
 
     $headers = [

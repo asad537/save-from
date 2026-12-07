@@ -39,33 +39,16 @@ class DownloaderController extends Controller
                     throw new \RuntimeException('No public Snapchat video found for this link.');
                 }
             } else {
-                $response = Http::asJson()->timeout(25)->retry(1, 500)->post(config('services.vidssave.plugin_endpoint'), [
-                    'url' => '/media/parse',
-                    'data' => [
-                        'origin' => 'source',
-                        'link' => $request->url,
-                        // This legacy spelling is required by the Chrome extension provider.
-                        'plugin_token' => base64_encode('vidssave_brower_plugin_'.round(microtime(true) * 1000)),
-                    ],
-                    'token' => '',
-                ]);
-
-                $payload = $response->json();
-                if (isset($payload['data']['data']) && is_array($payload['data']['data'])) {
-                    $payload = $payload['data'];
-                }
-                $data = is_array($payload) && isset($payload['data']) && is_array($payload['data']) ? $payload['data'] : $payload;
-                $resources = [];
-                foreach (['cache', 'source'] as $origin) {
-                    if (!empty($data[$origin]['resources']) && is_array($data[$origin]['resources'])) {
-                        $resources = array_merge($resources, $data[$origin]['resources']);
+                // Primary: the vidssave engine. When it is unreachable or returns no
+                // media (its upstream backend has been flaky), fall back to RapidAPI.
+                try {
+                    [$data, $resources] = $this->resolveViaVidssave($request->url);
+                    if (!$resources) {
+                        throw new \RuntimeException('Provider returned no media resources.');
                     }
-                }
-                if (!empty($data['resources']) && is_array($data['resources'])) {
-                    $resources = $data['resources'];
-                }
-                if (!$response->successful() || !$resources) {
-                    throw new \RuntimeException('Provider returned no media resources.');
+                } catch (\Throwable $primaryError) {
+                    report($primaryError);
+                    [$data, $resources] = $this->resolveViaRapidApi($request->url);
                 }
             }
 
@@ -148,6 +131,129 @@ class DownloaderController extends Controller
             'thumbnail' => $data['thumbnail'] ?? null,
             'duration' => $this->formatDuration($data['duration'] ?? 0),
         ]);
+    }
+
+    /**
+     * Primary resolver: the vidssave Chrome-extension engine. Short timeout and no
+     * retry so a dead/hanging backend fails fast and the RapidAPI fallback takes over.
+     * Returns [$data, $resources].
+     */
+    private function resolveViaVidssave(string $url): array
+    {
+        $response = Http::asJson()->timeout(8)->post(config('services.vidssave.plugin_endpoint'), [
+            'url' => '/media/parse',
+            'data' => [
+                'origin' => 'source',
+                'link' => $url,
+                // This legacy spelling is required by the Chrome extension provider.
+                'plugin_token' => base64_encode('vidssave_brower_plugin_'.round(microtime(true) * 1000)),
+            ],
+            'token' => '',
+        ]);
+
+        $payload = $response->json();
+        if (isset($payload['data']['data']) && is_array($payload['data']['data'])) {
+            $payload = $payload['data'];
+        }
+        $data = is_array($payload) && isset($payload['data']) && is_array($payload['data']) ? $payload['data'] : $payload;
+        $resources = [];
+        foreach (['cache', 'source'] as $origin) {
+            if (!empty($data[$origin]['resources']) && is_array($data[$origin]['resources'])) {
+                $resources = array_merge($resources, $data[$origin]['resources']);
+            }
+        }
+        if (!empty($data['resources']) && is_array($data['resources'])) {
+            $resources = $data['resources'];
+        }
+        // The engine often parses metadata but returns "resource_content" tokens whose files are
+        // delivered through a separate prepare step that is currently dead (e.g. YouTube returns a
+        // couple of direct audio links but prepare-only video renditions). Only trust vidssave when
+        // EVERY rendition is directly downloadable; otherwise hand off to the fallback resolver,
+        // which returns direct CDN links for all renditions so every Download button works instantly.
+        $allDirect = count($resources) > 0 && collect($resources)->every(function ($resource) {
+            return is_array($resource) && $this->directDownloadUrl($resource);
+        });
+        if (!$response->successful() || !$allDirect) {
+            throw new \RuntimeException('Provider returned no directly downloadable media.');
+        }
+
+        return [is_array($data) ? $data : [], $resources];
+    }
+
+    /** The first field on a resource that is already a direct, downloadable URL. */
+    private function directDownloadUrl(array $resource): ?string
+    {
+        foreach (['download_url', 'downloadUrl', 'download', 'url', 'link'] as $key) {
+            if (!empty($resource[$key]) && is_string($resource[$key]) && filter_var($resource[$key], FILTER_VALIDATE_URL)) {
+                return $resource[$key];
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Fallback resolver: RapidAPI "social download all in one". Returns direct CDN
+     * links for every rendition (so no separate prepare step is needed), normalised
+     * into the same resource shape the formatter below understands. Returns [$data, $resources].
+     */
+    private function resolveViaRapidApi(string $url): array
+    {
+        $key = config('services.rapidapi.key');
+        if (!$key) {
+            throw new \RuntimeException('No media resolver available for this link.');
+        }
+        $host = config('services.rapidapi.host');
+        $endpoint = rtrim((string) config('services.rapidapi.base_url'), '/').'/v1/social/autolink';
+
+        $response = Http::asJson()->withHeaders([
+            'x-rapidapi-key' => $key,
+            'x-rapidapi-host' => $host,
+        ])->timeout(30)->retry(1, 400)->post($endpoint, ['url' => $url]);
+
+        $json = $response->json();
+        if (!$response->successful() || !is_array($json) || empty($json['medias']) || !is_array($json['medias'])) {
+            throw new \RuntimeException('Provider returned no media resources.');
+        }
+
+        $resources = [];
+        foreach ($json['medias'] as $media) {
+            if (!is_array($media)) {
+                continue;
+            }
+            $link = $media['url'] ?? $media['download_url'] ?? null;
+            if (!$link) {
+                continue;
+            }
+            $height = (int) ($media['height'] ?? 0);
+            $width = (int) ($media['width'] ?? 0);
+            $label = trim((string) ($media['quality'] ?? ''));
+            $label = $label !== '' ? ucwords(str_replace(['_', '-'], ' ', $label)) : '';
+            $resolution = $height > 0 ? $height.'p' : ($width > 0 ? $width.'px' : '');
+            $resources[] = [
+                'type' => strtolower((string) ($media['type'] ?? 'video')),
+                'url' => $link,
+                'size' => (int) ($media['data_size'] ?? $media['size'] ?? $media['filesize'] ?? 0),
+                'ext' => $media['extension'] ?? $media['ext'] ?? null,
+                'quality' => $label !== '' ? $label : null,
+                'resolution' => $resolution !== '' ? $resolution : null,
+            ];
+        }
+        if (!$resources) {
+            throw new \RuntimeException('Provider returned no media resources.');
+        }
+
+        $duration = (int) ($json['duration'] ?? 0);
+        // This provider reports duration in milliseconds; normalise to seconds.
+        if ($duration > 3600) {
+            $duration = (int) round($duration / 1000);
+        }
+
+        return [[
+            'title' => $json['title'] ?? null,
+            'thumbnail' => $json['thumbnail'] ?? null,
+            'duration' => $duration,
+        ], $resources];
     }
 
     private function isSnapchatHost(string $host): bool

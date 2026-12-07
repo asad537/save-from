@@ -19,6 +19,14 @@ return [
         'domain' => env('VIDSSAVE_DOMAIN', 'api-ak.vidssave.com'),
     ],
 
+    // Fallback media resolver (RapidAPI "social download all in one"). Used when
+    // the primary vidssave engine is unreachable or returns no media resources.
+    'rapidapi' => [
+        'key' => env('RAPIDAPI_KEY'),
+        'host' => env('RAPIDAPI_HOST', 'social-download-all-in-one.p.rapidapi.com'),
+        'base_url' => env('RAPIDAPI_BASE_URL', 'https://social-download-all-in-one.p.rapidapi.com/'),
+    ],
+
     /*
     |--------------------------------------------------------------------------
     | Third Party Services
