@@ -83,6 +83,7 @@ Route::get('/download-file/{token}', function (Request $request, string $token) 
         'dmcdn.net', 'dailymotion.com',                 // Dailymotion
         'vimeocdn.com',                                 // Vimeo
         'ttvnw.net', 'twitchcdn.net', 'twitch.tv',      // Twitch
+        'licdn.com',                                    // LinkedIn (dms/media.licdn.com)
         'akamaized.net',                                // shared CDN used by Vimeo/TikTok
     ];
     $hostAllowed = false;

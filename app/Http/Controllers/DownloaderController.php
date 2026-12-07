@@ -43,9 +43,13 @@ class DownloaderController extends Controller
                 // proxied api.vidssave.com download that saves properly, whereas RapidAPI only yields
                 // googlevideo links that play inline in a browser tab. Every other platform: RapidAPI
                 // returns instant direct CDN links. Each path falls back to the other on failure.
-                $isYouTube = Str::contains($host, 'youtu');
+                // YouTube and Dailymotion only expose adaptive HLS; the vidssave engine transcodes
+                // that to a proper MP4 served from api.vidssave.com (and gives file sizes), while
+                // RapidAPI would hand back a raw .m3u8 playlist. Route them to vidssave; everything
+                // else to RapidAPI's instant direct links. Each falls back to the other on failure.
+                $useVidssave = Str::contains($host, ['youtu', 'dailymotion', 'dai.ly']);
                 try {
-                    [$data, $resources] = $isYouTube
+                    [$data, $resources] = $useVidssave
                         ? $this->resolveViaVidssave($request->url)
                         : $this->resolveViaRapidApi($request->url);
                     if (!$resources) {
@@ -53,7 +57,7 @@ class DownloaderController extends Controller
                     }
                 } catch (\Throwable $primaryError) {
                     report($primaryError);
-                    [$data, $resources] = $isYouTube
+                    [$data, $resources] = $useVidssave
                         ? $this->resolveViaRapidApi($request->url)
                         : $this->resolveViaVidssave($request->url);
                 }
@@ -63,10 +67,14 @@ class DownloaderController extends Controller
             $mapped = collect($resources)->filter(function ($resource) {
                 return is_array($resource);
             })->reject(function ($resource) {
-                // Drop HLS / adaptive (.m3u8) renditions: they are playlists, not a downloadable
-                // file, and this shared host has no ffmpeg to mux them into MP4. Serving one would
-                // save a broken ~2 KB playlist. Platforms that only expose HLS (Vimeo, Dailymotion)
-                // then yield no formats and surface the honest "couldn't process" message instead.
+                // An HLS / adaptive (.m3u8) rendition is a playlist, not a downloadable file, and
+                // this shared host has no ffmpeg to mux it into MP4. Drop it ONLY when there is no
+                // vidssave prepare token to fall back on — vidssave transcodes its own HLS renditions
+                // (e.g. Dailymotion) into a real MP4. A bare HLS link with no prepare path (e.g. a
+                // Vimeo .m3u8) is dropped, so that link yields the honest "couldn't process" message.
+                if (!empty($resource['resource_content'])) {
+                    return false;
+                }
                 $url = strtolower((string) ($resource['download_url'] ?? $resource['downloadUrl'] ?? $resource['download'] ?? $resource['url'] ?? $resource['link'] ?? ''));
                 $ext = strtolower((string) ($resource['original_format'] ?? $resource['format'] ?? $resource['ext'] ?? ''));
                 return $ext === 'm3u8' || Str::contains($ext, 'mpegurl') || Str::contains($url, '.m3u8');
@@ -76,8 +84,18 @@ class DownloaderController extends Controller
                 $image = Str::contains($type, ['picture', 'image', 'photo']);
                 $bytes = (int) ($resource['size'] ?? $resource['filesize'] ?? 0);
                 $downloadUrl = $resource['download_url'] ?? $resource['downloadUrl'] ?? $resource['download'] ?? $resource['url'] ?? $resource['link'] ?? null;
+                // Ignore a direct URL that is actually an HLS playlist (some providers mislabel a
+                // .m3u8 as "MP4"): fall through to the prepare token, which yields a real MP4.
+                if ($downloadUrl && Str::contains(strtolower((string) $downloadUrl), '.m3u8')) {
+                    $downloadUrl = null;
+                }
                 $actualFormat = strtoupper((string) ($resource['original_format'] ?? $resource['format'] ?? $resource['ext'] ?? ($audio ? 'MP3' : 'MP4')));
                 $actualFormat = preg_replace('/[^A-Z0-9]/', '', $actualFormat);
+                // HLS-source renditions are delivered as a muxed MP4 via the prepare step, so label
+                // them MP4 (not the raw "M3U8") — this also lets the de-dupe merge the MP4 twin.
+                if (in_array($actualFormat, ['M3U8', 'HLS', 'MPEGURL'], true)) {
+                    $actualFormat = $audio ? 'MP3' : 'MP4';
+                }
                 $quality = collect([
                     $resource['quality'] ?? null,
                     $resource['resolution'] ?? null,

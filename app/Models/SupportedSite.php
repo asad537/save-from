@@ -30,6 +30,7 @@ class SupportedSite extends Model
         'pinterest-downloader' => '[Pinterest] Video Downloader',
         'threads-downloader' => '[Threads] Video Downloader',
         'snapchat-downloader' => '[Snapchat] Spotlight Downloader',
+        'linkedin-downloader' => '[LinkedIn] Video Downloader',
     ];
 
     /**
@@ -57,6 +58,7 @@ class SupportedSite extends Model
         'pinterest-downloader' => ['pinterest'],
         'threads-downloader' => ['threads'],
         'snapchat-downloader' => ['snapchat', 'spotlight'],
+        'linkedin-downloader' => ['linkedin'],
     ];
 
     /**
@@ -74,6 +76,7 @@ class SupportedSite extends Model
         'pinterest-downloader' => 'Video Pins from pinterest.com/pin and pin.it links. 720p MP4 plus the cover image; image Pins return the picture only.',
         'threads-downloader' => 'Public threads.net and threads.com post links. One 720p MP4 per video; replies and quotes need their own post link.',
         'snapchat-downloader' => 'Public Spotlight links from snapchat.com. One MP4 per Spotlight video; private Snaps, Stories and chats are not public and are not supported.',
+        'linkedin-downloader' => 'Public linkedin.com/posts and feed update links. Several MP4 resolutions from LinkedIn\'s CDN; private and connections-only posts are not supported.',
     ];
 
     /**
@@ -91,6 +94,7 @@ class SupportedSite extends Model
         'pinterest-downloader' => ['video' => 'MP4', 'audio' => '—', 'short' => '—', 'links' => 'pinterest.com/pin, pin.it'],
         'threads-downloader' => ['video' => 'MP4', 'audio' => '—', 'short' => '—', 'links' => 'threads.net/@user/post, threads.com'],
         'snapchat-downloader' => ['video' => 'MP4', 'audio' => '—', 'short' => 'Spotlight', 'links' => 'snapchat.com spotlight links'],
+        'linkedin-downloader' => ['video' => 'MP4', 'audio' => '—', 'short' => '—', 'links' => 'linkedin.com/posts, /feed/update'],
     ];
 
     public function scopeActive(Builder $query)
@@ -209,6 +213,7 @@ class SupportedSite extends Model
             'pinterest-downloader' => 'bi-pinterest',
             'threads-downloader' => 'bi-threads',
             'snapchat-downloader' => 'bi-snapchat',
+            'linkedin-downloader' => 'bi-linkedin',
         ];
 
         return isset($icons[$this->slug]) ? $icons[$this->slug] : null;
@@ -228,6 +233,7 @@ class SupportedSite extends Model
             'pinterest-downloader' => '#bd081c',
             'threads-downloader' => '#111111',
             'snapchat-downloader' => '#111111',
+            'linkedin-downloader' => '#0a66c2',
         ];
 
         return isset($colors[$this->slug]) ? $colors[$this->slug] : '#2166f3';
