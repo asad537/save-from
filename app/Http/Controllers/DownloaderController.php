@@ -62,6 +62,14 @@ class DownloaderController extends Controller
             $mediaTitle = $data['title'] ?? $match['name'].' media';
             $mapped = collect($resources)->filter(function ($resource) {
                 return is_array($resource);
+            })->reject(function ($resource) {
+                // Drop HLS / adaptive (.m3u8) renditions: they are playlists, not a downloadable
+                // file, and this shared host has no ffmpeg to mux them into MP4. Serving one would
+                // save a broken ~2 KB playlist. Platforms that only expose HLS (Vimeo, Dailymotion)
+                // then yield no formats and surface the honest "couldn't process" message instead.
+                $url = strtolower((string) ($resource['download_url'] ?? $resource['downloadUrl'] ?? $resource['download'] ?? $resource['url'] ?? $resource['link'] ?? ''));
+                $ext = strtolower((string) ($resource['original_format'] ?? $resource['format'] ?? $resource['ext'] ?? ''));
+                return $ext === 'm3u8' || Str::contains($ext, 'mpegurl') || Str::contains($url, '.m3u8');
             })->map(function ($resource) use ($match, $mediaTitle) {
                 $type = strtolower((string) ($resource['type'] ?? 'video'));
                 $audio = Str::contains($type, ['audio', 'music', 'mp3']);
