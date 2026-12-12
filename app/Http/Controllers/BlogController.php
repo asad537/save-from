@@ -137,7 +137,7 @@ class BlogController extends Controller
     private function relatedPostsFor(BlogPost $post)
     {
         $tokens = explode('-', $post->slug);
-        $topical = ['youtube', 'shorts', 'instagram', 'reels', 'stories', 'tiktok', 'facebook', 'twitter', 'x', 'vimeo', 'dailymotion', 'twitch', 'mp3', 'mp4', 'resolution', 'savefrom', 'mobile', 'android', 'iphone', 'privacy', 'links', 'link', 'url'];
+        $topical = ['youtube', 'shorts', 'instagram', 'reels', 'stories', 'tiktok', 'facebook', 'twitter', 'x', 'vimeo', 'dailymotion', 'twitch', 'snapchat', 'spotlight', 'linkedin', 'whatsapp', 'status', 'watermark', 'mp3', 'mp4', 'resolution', 'savefrom', 'mobile', 'android', 'iphone', 'privacy', 'links', 'link', 'url'];
         $mine = array_values(array_intersect($tokens, $topical));
 
         $candidates = BlogPost::published()->where('id', '<>', $post->id)->where('language', $post->language ?: 'en')->latest('published_at')->latest('id')->get();

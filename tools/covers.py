@@ -21,11 +21,14 @@ PAL={ # (bg1,bg2,accent1,accent2,badge text)
  "twitter":("#f3f4f6","#e5e7eb","#9ca3af","#111827","X / TWITTER"),
  "vimeo":("#ecfeff","#cffafe","#38bdf8","#1ab7ea","VIMEO"),
  "dailymotion":("#eff6ff","#dbeafe","#3b82f6","#0b73e0","DAILYMOTION"),
+ "linkedin":("#eff6ff","#dbeafe","#0a66c2","#004182","LINKEDIN"),
+ "pinterest":("#fff1f2","#ffe4e6","#e60023","#bd081c","PINTEREST"),
+ "snapchat":("#fffdf0","#fef9c3","#facc15","#111111","SNAPCHAT"),
  "default":("#eef6ff","#e6ecff","#2668f6","#7a4cf5","GUIDE"),
 }
 def platform(slug,title):
     t=(slug+" "+title).lower()
-    for k in ["youtube","instagram","tiktok","facebook","twitter","vimeo","dailymotion"]:
+    for k in ["youtube","instagram","tiktok","facebook","twitter","vimeo","dailymotion","linkedin","snapchat","pinterest"]:
         if k in t or (k=="twitter" and ("تويتر" in t or "x-video" in t)) or (k=="youtube" and ("يوتيوب" in t or "shorts" in t or "mp3" in t and "youtube" in t)) or (k=="instagram" and ("انستقرام" in t or "ریلز" in t)) or (k=="tiktok" and "تيك توك" in t) or (k=="facebook" and "فيسبوك" in t): return k
     return "default"
 def wrap(text,maxc):
