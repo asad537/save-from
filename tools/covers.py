@@ -73,7 +73,7 @@ def cover(p):
 <rect x="150" y="30" width="90" height="10" rx="5" fill="#0f1f3d" opacity=".5"/>
 <circle cx="195" cy="210" r="66" fill="#0f1f3d" opacity=".5"/><path d="m176 176 58 34-58 34Z" fill="#fff"/>
 <rect x="50" y="330" width="290" height="12" rx="6" fill="#fff" opacity=".85"/><rect x="50" y="358" width="200" height="12" rx="6" fill="#fff" opacity=".5"/>
-<rect x="50" y="395" width="130" height="40" rx="20" fill="#fff"/><text x="115" y="422" text-anchor="middle" fill="#0f1f3d" font-family="Arial" font-size="20" font-weight="800">{"MP3" if "mp3" in slug or "audio" in slug else "JPG" if "photo" in slug else "MP4"}</text>
+<rect x="50" y="395" width="130" height="40" rx="20" fill="#fff"/><text x="115" y="422" text-anchor="middle" fill="#0f1f3d" font-family="Arial" font-size="20" font-weight="800">{"MP3" if "mp3" in slug or "audio" in slug else "JPG" if any(w in slug for w in ("photo","picture","profile","slideshow","image")) else "MP4"}</text>
 <circle cx="300" cy="415" r="22" fill="#fff"/><path d="M300 403v18m-7-7 7 7 7-7" stroke="#0f1f3d" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>
 <rect x="{bx}" y="150" width="190" height="50" rx="25" fill="#0f1f3d"/><text x="{bx+95}" y="184" text-anchor="middle" fill="#fff" font-family="{font}" font-size="22" font-weight="800" letter-spacing="1">{esc(badge)}</text>
 {title_svg}
