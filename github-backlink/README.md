@@ -4,11 +4,11 @@ Plain-English, honest guides for saving **publicly accessible** videos as MP4 or
 what a public link can and can't do, how to choose quality vs. file size, common
 "preparing / 403" fixes, and a quick safety check for free download sites.
 
-👉 **Live guide page:** https://farhanqayyum.github.io/save-froms-guides/
+👉 **Live guide page:** https://asad537.github.io/save-from/
 👉 **Free in-browser tool:** https://save-froms.net
 
 ## What's inside
-- [How to download public videos safely](https://farhanqayyum.github.io/save-froms-guides/) — the main guide (this repo's GitHub Pages site).
+- [How to download public videos safely](https://asad537.github.io/save-from/) — the main guide (this repo's GitHub Pages site).
 - Quality vs. file size: [360p vs 720p vs 1080p](https://save-froms.net/blog/video-resolution-vs-file-size-360p-720p-1080p)
 - Troubleshooting: [why a downloader shows "preparing" or 403](https://save-froms.net/blog/savefrom-not-working-link-preparing-403-fixes)
 - Instagram: [download Reels the honest way](https://save-froms.net/blog/instagram-reels-download-quality-links-mobile-tips)

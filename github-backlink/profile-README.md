@@ -10,6 +10,6 @@
 I build simple, honest web tools.
 
 - 🎬 **[Save-Froms](https://save-froms.net)** — a free, in-browser downloader for public videos (MP4 / MP3). No app, no sign-up.
-- 📘 **[Download guides](https://farhanqayyum.github.io/save-froms-guides/)** — plain-English help on quality, file size and staying safe.
+- 📘 **[Download guides](https://asad537.github.io/save-from/)** — plain-English help on quality, file size and staying safe.
 
 _Save-Froms only processes public content and never asks for your platform password._
